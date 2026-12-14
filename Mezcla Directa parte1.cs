@@ -1,0 +1,112 @@
+﻿using System;
+using System.IO;
+
+class Program
+{
+    static int ObtenerClave(string linea)
+    {
+        string[] partes = linea.Split(',');
+        return int.Parse(partes[0]);
+    }
+
+    static void Main()
+    {
+        string archivoPrincipal = "alumnos.csv";
+        string aux1 = "aux1.csv";
+        string aux2 = "aux2.csv";
+
+        string[] registrosIniciales = {
+            "202305,Ana Lopez,8.9",
+            "202301,Luis Perez,9.2",
+            "202308,Carla Ruiz,7.8",
+            "202303,Mario Diaz,9.5",
+            "202306,Sofia Cruz,8.4",
+            "202302,Jorge Soto,7.5",
+            "202307,Elena Mora,9.0",
+            "202304,Diego Vega,8.1"
+        };
+
+        File.WriteAllLines(archivoPrincipal, registrosIniciales);
+        int n = registrosIniciales.Length;
+
+        Console.WriteLine("--- ARCHIVO ORIGINAL (alumnos.csv) ---");
+        foreach (string linea in File.ReadAllLines(archivoPrincipal))
+            Console.WriteLine(linea);
+
+        // Fase iterativa con bloques de tamaño progresivo (1, 2, 4, 8...)
+        for (int tamBloque = 1; tamBloque < n; tamBloque *= 2)
+        {
+            // FASE 1: Distribucion alternada por bloques hacia aux1 y aux2
+            using (StreamReader sr = new StreamReader(archivoPrincipal))
+            using (StreamWriter sw1 = new StreamWriter(aux1))
+            using (StreamWriter sw2 = new StreamWriter(aux2))
+            {
+                bool haciaAux1 = true;
+                int contador = 0;
+                string linea;
+
+                while ((linea = sr.ReadLine()) != null)
+                {
+                    if (haciaAux1) sw1.WriteLine(linea);
+                    else sw2.WriteLine(linea);
+
+                    contador++;
+                    if (contador == tamBloque)
+                    {
+                        haciaAux1 = !haciaAux1;
+                        contador = 0;
+                    }
+                }
+            }
+
+            // FASE 2: Mezcla de bloques ordenados de aux1 y aux2 al archivo principal
+            using (StreamReader sr1 = new StreamReader(aux1))
+            using (StreamReader sr2 = new StreamReader(aux2))
+            using (StreamWriter sw = new StreamWriter(archivoPrincipal))
+            {
+                string linea1 = sr1.ReadLine();
+                string linea2 = sr2.ReadLine();
+
+                while (linea1 != null || linea2 != null)
+                {
+                    int leidos1 = 0, leidos2 = 0;
+
+                    while (leidos1 < tamBloque && leidos2 < tamBloque && linea1 != null && linea2 != null)
+                    {
+                        if (ObtenerClave(linea1) <= ObtenerClave(linea2))
+                        {
+                            sw.WriteLine(linea1);
+                            linea1 = sr1.ReadLine();
+                            leidos1++;
+                        }
+                        else
+                        {
+                            sw.WriteLine(linea2);
+                            linea2 = sr2.ReadLine();
+                            leidos2++;
+                        }
+                    }
+
+                    while (leidos1 < tamBloque && linea1 != null)
+                    {
+                        sw.WriteLine(linea1);
+                        linea1 = sr1.ReadLine();
+                        leidos1++;
+                    }
+
+                    while (leidos2 < tamBloque && linea2 != null)
+                    {
+                        sw.WriteLine(linea2);
+                        linea2 = sr2.ReadLine();
+                        leidos2++;
+                    }
+                }
+            }
+            Console.WriteLine($"\n[Fase completada con tamaño de bloque = {tamBloque}]");
+        }
+
+        Console.WriteLine("\n--- ARCHIVO ORDENADO POR MATRICULA (alumnos.csv) ---");
+        foreach (string linea in File.ReadAllLines(archivoPrincipal))
+            Console.WriteLine(linea);
+    }
+}
